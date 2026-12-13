@@ -1,0 +1,88 @@
+# Docker Compose configuration for NETWORK-ACCESSIBLE deployment
+# ⚠️ WARNING: This configuration exposes the application to your entire network
+# Only use this if you trust all devices on your network or have firewall protection
+#
+# This is the same as docker-compose.hub.yml but with ports bound to all interfaces (0.0.0.0)
+# instead of localhost only (127.0.0.1)
+#
+# Usage:
+#   ANALYZE_PATH=/path/to/analyze docker-compose -f docker-compose.network.yml up -d
+#
+# Example:
+#   ANALYZE_PATH=$HOME docker-compose -f docker-compose.network.yml up -d
+
+services:
+  backend:
+    image: jerrinss5/disk-analyzer-backend:latest
+    container_name: disk-analyzer-backend
+    ports:
+      # ⚠️ Bind to all interfaces (0.0.0.0) - accessible from network
+      # Port can be configured via .env file (BACKEND_PORT variable)
+      - "${BACKEND_PORT:-8080}:8080"
+    volumes:
+      - ${ANALYZE_PATH:-.}:/data:ro
+    environment:
+      - PORT=${PORT:-8080}
+      # IMPORTANT: Set ALLOWED_ORIGIN to match your server's IP/hostname
+      # Example: ALLOWED_ORIGIN=http://192.168.1.100:3000
+      - ALLOWED_ORIGIN=${ALLOWED_ORIGIN:-http://localhost:3000}
+      - TRUST_PROXY=${TRUST_PROXY:-false}
+    restart: unless-stopped
+    # Security options
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+    read_only: true
+    tmpfs:
+      - /tmp
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+
+  frontend:
+    image: jerrinss5/disk-analyzer-frontend:latest
+    container_name: disk-analyzer-frontend
+    ports:
+      # ⚠️ Bind to all interfaces (0.0.0.0) - accessible from network
+      # Port can be configured via .env file (FRONTEND_PORT variable)
+      - "${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    # Security options
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - NET_BIND_SERVICE
+    tmpfs:
+      - /tmp
+      - /var/run
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+networks:
+  default:
+    name: disk-analyzer-network

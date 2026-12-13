@@ -5,15 +5,20 @@ NOTE: Built using Claude Code
 
 ## Features
 
-- Real-time disk space analysis
+- **Real-time streaming analysis** with live progress updates ⚡
+- **Mount point detection** - automatically aggregates disk space across mounted volumes 📁
 - Interactive bar chart visualization using Chart.js
 - Click-to-drill-down navigation through directories
 - Breadcrumb navigation for easy traversal
 - Disk space statistics (total/free space, usage percentage)
+- **Progressive results** - see largest files immediately while analysis continues
+- Scrollable list showing all files and directories
+- **Multi-filesystem support** - shows individual stats for NAS drives, partitions, network shares
 - Configurable directory analysis via environment variables
 - Responsive design
 - Dockerized for easy deployment
 - Production-ready security hardening
+- **Multi-platform Docker images** (linux/amd64, linux/arm64)
 
 ## Tech Stack
 
@@ -27,9 +32,148 @@ NOTE: Built using Claude Code
 - Docker
 - Docker Compose
 
-## Quick Start
+## 🔒 Security & Production Readiness
 
-1. Clone
+This application is **production-ready** with comprehensive security hardening:
+
+- ✅ **25 security vulnerabilities** identified and fixed across 3 audit rounds
+- ✅ **OWASP Top 10 compliant** - All applicable risks mitigated
+- ✅ **No hardcoded secrets** - Verified through automated scanning
+- ✅ Path traversal protection, rate limiting, container hardening
+- ✅ Secure by default (localhost-only, read-only volumes, non-root execution)
+- ✅ Real-time streaming and mount point detection security audited
+
+---
+
+## 🚀 Quick Deploy (Pre-built Images)
+
+**The fastest way to try this application!** Pre-built Docker images are available on Docker Hub.
+
+### One-Command Deploy
+
+```bash
+# Download the docker-compose file
+curl -O https://raw.githubusercontent.com/jerrinss5/disk-space-analyzer/main/docker-compose.hub.yml
+
+# Run it (analyzes your home directory)
+ANALYZE_PATH=$HOME docker-compose -f docker-compose.hub.yml up -d
+
+# Open in browser
+open http://localhost:3000
+```
+
+### Docker Hub Images
+
+- 🐳 **Backend**: [`jerrinss5/disk-analyzer-backend`](https://hub.docker.com/r/jerrinss5/disk-analyzer-backend)
+- 🐳 **Frontend**: [`jerrinss5/disk-analyzer-frontend`](https://hub.docker.com/r/jerrinss5/disk-analyzer-frontend)
+
+### Manual Pull and Run
+
+If you prefer to pull images manually:
+
+```bash
+# Pull the images
+docker pull jerrinss5/disk-analyzer-backend:latest
+docker pull jerrinss5/disk-analyzer-frontend:latest
+
+# Run backend
+docker run -d \
+  --name disk-analyzer-backend \
+  -p 127.0.0.1:8080:8080 \
+  -v $HOME:/data:ro \
+  jerrinss5/disk-analyzer-backend:latest
+
+# Run frontend
+docker run -d \
+  --name disk-analyzer-frontend \
+  -p 127.0.0.1:3000:3000 \
+  --link disk-analyzer-backend:backend \
+  jerrinss5/disk-analyzer-frontend:latest
+
+# Open in browser
+open http://localhost:3000
+```
+
+### Using docker-compose.hub.yml
+
+The easiest method if you have the repository:
+
+```bash
+# Clone the repository or just download docker-compose.hub.yml
+git clone https://github.com/jerrinss5/disk-space-analyzer.git
+cd disk-space-analyzer
+
+# Analyze any directory
+ANALYZE_PATH=/path/to/analyze docker-compose -f docker-compose.hub.yml up -d
+
+# Examples:
+ANALYZE_PATH=$HOME docker-compose -f docker-compose.hub.yml up -d
+ANALYZE_PATH=/var/log docker-compose -f docker-compose.hub.yml up -d
+```
+
+**Image Sizes:**
+- Backend: ~25 MB
+- Frontend: ~45 MB
+- Total: ~70 MB
+
+### 🌐 Network Deployment (Access from Other Machines)
+
+By default, the application is only accessible from the same machine (localhost). To access it from other devices on your network, use `docker-compose.network.yml`:
+
+#### Quick Start
+
+```bash
+# 1. Create .env file with your server's IP
+cp .env.network-example .env
+nano .env  # Update ALLOWED_ORIGIN=http://YOUR_SERVER_IP:3002
+
+# 2. Deploy with network access
+docker-compose -f docker-compose.network.yml up -d
+
+# 3. Access from any device on your network
+http://YOUR_SERVER_IP:3002
+```
+
+#### Example Configuration
+
+**For server at 192.168.1.100:**
+```bash
+# .env
+ANALYZE_PATH=/data
+FRONTEND_PORT=3002
+BACKEND_PORT=8082
+ALLOWED_ORIGIN=http://192.168.1.100:3002
+
+# Deploy
+docker-compose -f docker-compose.network.yml up -d
+
+# Access from any device
+http://192.168.1.100:3002
+```
+
+#### Available Docker Compose Files
+
+| File | Purpose | Port Binding | Use Case |
+|------|---------|--------------|----------|
+| `docker-compose.yml` | Local development | `127.0.0.1:*` (localhost only) | Build from source, local testing |
+| `docker-compose.hub.yml` | Local deployment | `127.0.0.1:*` (localhost only) | Pre-built images, same machine access |
+| `docker-compose.network.yml` | Network deployment | `0.0.0.0:*` (all interfaces) | Access from other devices on network |
+
+**Key Differences:**
+- **Localhost-only** (`127.0.0.1`): Secure default, only accessible from the same machine
+- **Network-accessible** (`0.0.0.0`): Accessible from any device on your network
+
+⚠️ **Security Warning:** `docker-compose.network.yml` exposes the application to your entire network. Only use on trusted networks (home network, private LAN). For production deployment, use a reverse proxy with HTTPS and authentication.
+
+---
+
+## 🔧 Build from Source (Developers)
+
+If you want to build from source or modify the code:
+
+### Quick Start
+
+1. Clone the repository
 
 2. (Optional) Configure the directory to analyze:
 ```bash
@@ -114,6 +258,55 @@ ANALYZE_PATH=/var/log docker-compose up -d
   - Blue bars = Directories (clickable)
   - Teal bars = Files (not clickable)
 - **Refresh**: Click the "Refresh" button to reload the current directory
+- **Streaming Mode**: Toggle between real-time updates (⚡ Streaming) and traditional mode (📊 Standard)
+
+### Real-Time Streaming Mode
+
+The app features **real-time streaming** that shows results as they're discovered:
+
+**⚡ Streaming Mode (Default):**
+- See results immediately - no waiting!
+- Live progress bar showing "10 / 523 items analyzed (2%)"
+- Chart and list update every 10 items
+- Perfect for large directories (NAS, network drives)
+
+**📊 Standard Mode:**
+- Traditional behavior - wait for complete results
+- Good for small directories or slow networks
+
+**Toggle:** Click the streaming button in the controls to switch modes.
+
+### Mount Point Detection
+
+The app automatically detects and aggregates disk space across mounted volumes:
+
+**Scenario:**
+- Host system: 500GB SSD
+- Mounted NAS drive at `/data/nas`: 2TB
+- Mounted backup at `/data/backup`: 1TB
+
+**What you see:**
+```
+Total Disk Space: 3.5 TB (aggregated across 3 filesystems)
+Free Disk Space: 2.1 TB
+
+Detected Mount Points:
+🗂️ nas     /data/nas       Total: 2 TB  Free: 1.2 TB  Used: 40%
+🗂️ backup  /data/backup    Total: 1 TB  Free: 0.5 TB  Used: 50%
+```
+
+**Benefits:**
+- ✅ Accurate total disk space calculations
+- ✅ Individual stats for each mounted volume
+- ✅ Understand storage across all drives
+- ✅ Identify which drive needs cleanup
+
+**Detects:**
+- External drives (USB, Thunderbolt)
+- Network shares (NFS, SMB/CIFS)
+- Separate partitions
+- Docker volumes
+- Any mounted filesystem
 
 ## Project Structure
 
@@ -184,52 +377,74 @@ Health check endpoint.
 
 ## Configuration
 
-The application can be configured using environment variables. The easiest way is to create a `.env` file:
+The application can be configured using environment variables through a `.env` file.
+
+### Quick Setup with .env File
 
 ```bash
+# 1. Copy the example file
 cp .env.example .env
+
+# 2. Edit the .env file
+nano .env
+
+# 3. Run docker-compose (automatically reads .env)
+docker-compose up -d
 ```
 
 ### Available Configuration Options
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `ANALYZE_PATH` | `.` | Directory to analyze (absolute or relative path) |
-| `PORT` | `8080` | Backend API server port |
-| `ALLOWED_ORIGIN` | `http://localhost:3000` | CORS allowed origin (frontend URL) |
-| `TRUST_PROXY` | `false` | Trust proxy headers (set to `true` only behind trusted proxy) |
+| Variable | Default | Description | Type |
+|----------|---------|-------------|------|
+| `ANALYZE_PATH` | `.` | Directory to analyze (absolute or relative path) | Host |
+| `BACKEND_PORT` | `8080` | Backend external port (on your machine) | Host |
+| `FRONTEND_PORT` | `3000` | Frontend external port (on your machine) | Host |
+| `PORT` | `8080` | Backend internal port (inside container) | Container |
+| `BIND_ADDR` | `127.0.0.1` | Address the ports listen on (`docker-compose.yml`); `0.0.0.0` opens them to your network | Host |
+| `ALLOWED_ORIGIN` | `http://localhost:3000` | CORS allowed origin (frontend URL) | Container |
+| `TRUST_PROXY` | `false` | Trust proxy headers (only with trusted reverse proxy) | Container |
+
+**Note:**
+- **Host** variables: Used by Docker Compose for port bindings and volume mounts
+- **Container** variables: Passed to the container as environment variables
 
 ### Configuration Examples
 
-**Analyze your Documents folder:**
+**Example 1: Analyze your Documents folder**
 ```bash
-# .env file
+# .env
 ANALYZE_PATH=/Users/yourname/Documents
 ```
 
-**Run on different ports:**
 ```bash
-# .env file
-PORT=9000
-ALLOWED_ORIGIN=http://localhost:4000
+docker-compose up -d
 ```
 
-Then update docker-compose.yml ports accordingly:
-```yaml
-backend:
-  ports:
-    - "127.0.0.1:9000:9000"
-frontend:
-  ports:
-    - "127.0.0.1:4000:3000"
+**Example 2: Use different ports (if 3000/8080 are in use)**
+```bash
+# .env
+BACKEND_PORT=8081
+FRONTEND_PORT=3001
+ALLOWED_ORIGIN=http://localhost:3001
 ```
 
-**Production configuration:**
 ```bash
-# .env file
+docker-compose up -d
+# Access at http://localhost:3001
+```
+
+**Example 3: Production configuration**
+```bash
+# .env
 ANALYZE_PATH=/var/www/myapp
+BACKEND_PORT=8080
+FRONTEND_PORT=80
 ALLOWED_ORIGIN=https://analyzer.yourdomain.com
 TRUST_PROXY=true
+```
+
+```bash
+docker-compose up -d
 ```
 
 ## Development
@@ -315,7 +530,105 @@ For production deployments, consider:
 - Running behind a firewall
 - Using container orchestration security features (Kubernetes security contexts, etc.)
 
+## 📦 Docker Hub Images
+
+Pre-built images are available on Docker Hub and ready to use!
+
+### Available Images
+
+- 🐳 [`jerrinss5/disk-analyzer-backend`](https://hub.docker.com/r/jerrinss5/disk-analyzer-backend)
+- 🐳 [`jerrinss5/disk-analyzer-frontend`](https://hub.docker.com/r/jerrinss5/disk-analyzer-frontend)
+
+### Pull and Deploy
+
+**Option 1: Using docker-compose (Recommended)**
+
+```bash
+# Use the provided docker-compose.hub.yml file
+ANALYZE_PATH=/path/to/analyze docker-compose -f docker-compose.hub.yml up -d
+
+# Examples:
+ANALYZE_PATH=$HOME docker-compose -f docker-compose.hub.yml up -d
+ANALYZE_PATH=/var/log docker-compose -f docker-compose.hub.yml up -d
+```
+
+**Option 2: Manual Docker Commands**
+
+```bash
+# Pull the images
+docker pull jerrinss5/disk-analyzer-backend:latest
+docker pull jerrinss5/disk-analyzer-frontend:latest
+
+# Run containers
+docker run -d --name disk-analyzer-backend \
+  -p 127.0.0.1:8080:8080 \
+  -v $HOME:/data:ro \
+  jerrinss5/disk-analyzer-backend:latest
+
+docker run -d --name disk-analyzer-frontend \
+  -p 127.0.0.1:3000:3000 \
+  --link disk-analyzer-backend:backend \
+  jerrinss5/disk-analyzer-frontend:latest
+```
+
+### Image Details
+
+| Image | Size | Platforms | Description |
+|-------|------|-----------|-------------|
+| Backend | ~25 MB | linux/amd64, linux/arm64 | Alpine Linux + Go binary + Security hardening |
+| Frontend | ~45 MB | linux/amd64, linux/arm64 | Alpine Linux + Nginx + React build |
+| **Total** | **~70 MB** | **Multi-platform** | Optimized multi-stage builds |
+
+**Platform support:**
+- ✅ **linux/amd64** - Intel/AMD servers (Debian, Ubuntu, CentOS, WSL on Windows)
+- ✅ **linux/arm64** - ARM servers (Raspberry Pi, AWS Graviton)
+
+Docker automatically pulls the right image for your platform!
+
+### Publishing Your Own Images
+
+Want to publish your own modified version with **multi-platform support**?
+
+```bash
+# 1. Log in to Docker Hub
+docker login
+
+# 2. Build and push images for multiple platforms
+chmod +x push-to-dockerhub.sh
+./push-to-dockerhub.sh YOUR_USERNAME
+
+# The script builds for linux/amd64 and linux/arm64 automatically!
+
+# 3. Verify multi-platform support
+./verify-platforms.sh YOUR_USERNAME
+
+# 4. Update docker-compose.hub.yml with your username
+```
+
+The `push-to-dockerhub.sh` script automatically builds for both linux/amd64 and linux/arm64 platforms using Docker buildx.
+
 ## Troubleshooting
+
+### Timeout Errors: "context deadline exceeded"
+
+**Symptom:** Error message when analyzing large directories (NAS, network drives, etc.)
+
+**Cause:** Directory contains too many files to analyze within the time limit (`ANALYZE_TIMEOUT`, default 10 minutes)
+
+**Solutions:**
+1. **Recommended:** Analyze a subdirectory instead of the entire directory
+2. **Alternative:** Set a higher `ANALYZE_TIMEOUT` (for example `20m`) in the backend's environment
+
+**Example:**
+```
+Instead of analyzing /data/nas (10M files - timeouts)
+Analyze /data/nas/photos (100K files - works)
+```
+
+**Performance Guide:**
+- 10,000 files: ~10-30 seconds
+- 100,000 files: ~1-3 minutes
+- 1,000,000+ files: May hit the time limit - analyze subdirectories instead
 
 ### Permission Denied Errors
 

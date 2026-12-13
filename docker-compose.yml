@@ -15,7 +15,7 @@ services:
       # Use ANALYZE_PATH environment variable to configure the source directory
       - ${ANALYZE_PATH:-.}:/data:ro
     environment:
-      - PORT=8080
+      - PORT=${PORT:-8080}
       - ALLOWED_ORIGIN=${ALLOWED_ORIGIN:-http://localhost:3000}
       # Set to "true" only if behind a trusted reverse proxy (nginx, traefik, etc.)
       # This enables IP extraction from X-Real-IP and X-Forwarded-For headers
