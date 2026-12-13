@@ -7,7 +7,6 @@ frontend/dist/
 
 # Go build artifacts
 backend/disk-analyzer
-backend/go.sum
 
 # IDE
 .vscode/

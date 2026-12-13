@@ -1,0 +1,6 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>jerrinss5/renovate-config"],
+  "enabledManagers": ["npm", "dockerfile", "github-actions", "gomod"],
+  "postUpdateOptions": ["gomodTidy"]
+}
