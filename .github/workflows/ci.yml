@@ -1,0 +1,38 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Backend tests (in the same Go image as the build)
+        run: |
+          go_image=$(sed -n 's/^FROM \(golang:[^ ]*\).*/\1/p' backend/Dockerfile)
+          docker run --rm -v "$PWD/backend:/src:ro" -w /src "$go_image" sh -c 'go vet ./... && go test ./...'
+      - name: Build images, wait for healthy, and scan a folder through the proxy
+        run: |
+          docker build -t backend:ci backend
+          docker build -t web:ci frontend
+          docker network create ci
+          docker run -d --name backend --network ci --read-only --tmpfs /tmp -v "$PWD/backend:/data:ro" backend:ci
+          docker run -d --name web --network ci --tmpfs /tmp -p 127.0.0.1:18080:3000 web:ci
+          for c in backend web; do
+            for _ in $(seq 30); do
+              s=$(docker inspect -f '{{.State.Health.Status}}' $c)
+              [ "$s" = healthy ] && break
+              sleep 3
+            done
+            [ "$s" = healthy ] || { docker logs $c; exit 1; }
+          done
+          curl -fsS 'http://127.0.0.1:18080/api/analyze?path=/data' | grep -o '"name":"main.go"'

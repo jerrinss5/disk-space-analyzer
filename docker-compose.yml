@@ -4,20 +4,23 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: disk-analyzer-backend
+    labels:
+      - "cooldown.git=true"
+      - "maintenance.exclude=true"
     ports:
-      # Bind to localhost only for security
-      - "127.0.0.1:8080:8080"
+      # Localhost only unless BIND_ADDR is set
+      - "${BIND_ADDR:-127.0.0.1}:${BACKEND_PORT:-8080}:8080"
     volumes:
       # Mount the directory you want to analyze to /data inside the container (read-only)
       # Use ANALYZE_PATH environment variable to configure the source directory
       - ${ANALYZE_PATH:-.}:/data:ro
     environment:
-      - PORT=8080
-      - ALLOWED_ORIGIN=http://localhost:3000
+      - PORT=${PORT:-8080}
+      - ALLOWED_ORIGIN=${ALLOWED_ORIGIN:-http://localhost:3000}
       # Set to "true" only if behind a trusted reverse proxy (nginx, traefik, etc.)
       # This enables IP extraction from X-Real-IP and X-Forwarded-For headers
       # WARNING: Do not enable without a trusted proxy or rate limiting can be bypassed
-      - TRUST_PROXY=false
+      - TRUST_PROXY=${TRUST_PROXY:-false}
     restart: unless-stopped
     # Security options
     security_opt:
@@ -46,9 +49,11 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: disk-analyzer-frontend
+    labels:
+      - "maintenance.exclude=true"
     ports:
-      # Bind to localhost only for security
-      - "127.0.0.1:3000:3000"
+      # Localhost only unless BIND_ADDR is set
+      - "${BIND_ADDR:-127.0.0.1}:${FRONTEND_PORT:-3000}:3000"
     depends_on:
       - backend
     restart: unless-stopped

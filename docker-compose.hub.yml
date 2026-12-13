@@ -1,0 +1,102 @@
+# Docker Compose configuration for deploying from Docker Hub
+# This file uses pre-built images from Docker Hub instead of building locally
+#
+# Pre-built images are available at:
+#   - https://hub.docker.com/r/jerrinss5/disk-analyzer-backend
+#   - https://hub.docker.com/r/jerrinss5/disk-analyzer-frontend
+#
+# Usage:
+#   ANALYZE_PATH=/path/to/analyze docker-compose -f docker-compose.hub.yml up -d
+#
+# Example:
+#   ANALYZE_PATH=$HOME docker-compose -f docker-compose.hub.yml up -d
+
+services:
+  backend:
+    # Pre-built image from Docker Hub
+    # To use your own image, replace with: YOUR_USERNAME/disk-analyzer-backend:latest
+    image: jerrinss5/disk-analyzer-backend:latest
+
+    container_name: disk-analyzer-backend
+    ports:
+      # Bind to localhost only for security
+      # Port can be configured via .env file (BACKEND_PORT variable)
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    volumes:
+      # Mount the directory you want to analyze to /data inside the container (read-only)
+      # Use ANALYZE_PATH environment variable to configure the source directory
+      - ${ANALYZE_PATH:-.}:/data:ro
+    environment:
+      # These environment variables are passed to the container
+      # They can be set in .env file or will use defaults
+      - PORT=${PORT:-8080}
+      - ALLOWED_ORIGIN=${ALLOWED_ORIGIN:-http://localhost:3000}
+      # Set to "true" only if behind a trusted reverse proxy (nginx, traefik, etc.)
+      # This enables IP extraction from X-Real-IP and X-Forwarded-For headers
+      # WARNING: Do not enable without a trusted proxy or rate limiting can be bypassed
+      - TRUST_PROXY=${TRUST_PROXY:-false}
+    restart: unless-stopped
+    # Security options
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+    read_only: true
+    tmpfs:
+      - /tmp
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+
+  frontend:
+    # Pre-built image from Docker Hub
+    # To use your own image, replace with: YOUR_USERNAME/disk-analyzer-frontend:latest
+    image: jerrinss5/disk-analyzer-frontend:latest
+
+    container_name: disk-analyzer-frontend
+    ports:
+      # Bind to localhost only for security
+      # Port can be configured via .env file (FRONTEND_PORT variable)
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    # Security options
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - NET_BIND_SERVICE
+    # Note: read_only removed to allow nginx cache directory creation
+    # Other security controls remain: non-root user, capabilities dropped, tmpfs mounts
+    # /var/cache/nginx not mounted as tmpfs - using pre-created directories from Dockerfile
+    tmpfs:
+      - /tmp
+      - /var/run
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+networks:
+  default:
+    name: disk-analyzer-network
